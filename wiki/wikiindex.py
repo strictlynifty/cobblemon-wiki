@@ -607,6 +607,30 @@ for _jp in jars:
     _z.close()
 print("bait     : %d distinct bait effect types" % len(baiteffects))
 
+# Move ids are lowercase and unseparated ("dragonascent"), so title-casing them gives
+# "Dragonascent". The display names are in the lang files - read them once so evolution
+# move rewards can be named properly.
+movenames = {}
+for _jp in jars:
+    try:
+        _z = zipfile.ZipFile(_jp)
+    except Exception:
+        continue
+    for _n in _z.namelist():
+        if not _n.endswith("/lang/en_us.json"):
+            continue
+        try:
+            _lang = json.loads(_z.read(_n).decode("utf-8-sig"))
+        except Exception:
+            continue
+        for _k, _v in _lang.items():
+            _p = _k.split(".")
+            # "cobblemon.move.dragonascent" -> Dragon Ascent. Skip ".desc" entries.
+            if len(_p) == 3 and _p[1] == "move":
+                movenames.setdefault(_p[2], _v)
+    _z.close()
+print("moves    : %d display names" % len(movenames))
+
 # Species that addons invent outright - the 28 Baby Legends pre-evolutions are the big
 # case. They are not in the base 1025, so the Pokedex would never show them at all
 # unless we collect them here and splice them in.
@@ -631,6 +655,23 @@ for _jp in jars:
         for _e in (_d.get("evolutions") or []):
             _res = str(_e.get("result") or "").split()[0]
             _reqs = []
+            # HOW it evolves lives on the evolution itself, not in `requirements`.
+            # Raygul's is variant=item_interact + requiredContext=cobblemon:dragon_fang;
+            # reading only `requirements` yields a bare "level 50", which reads as
+            # "it evolves on its own at 50" and sends players off to grind for nothing.
+            _how = None
+            _ctx = str(_e.get("requiredContext") or "").split(":")[-1].replace("_", " ")
+            _var = str(_e.get("variant") or "")
+            _art = "an" if _ctx[:1].lower() in "aeiou" else "a"
+            if _var == "item_interact" and _ctx:
+                _how = "use %s %s on it" % (_art, _ctx)
+            elif _var == "trade":
+                _how = "trade it"
+            elif _var == "block_click" and _ctx:
+                _how = "interact with it near %s" % _ctx
+            _learn = [movenames.get(str(m).split(":")[-1],
+                                    str(m).split(":")[-1].title())
+                      for m in (_e.get("learnableMoves") or [])]
             for _r in (_e.get("requirements") or []):
                 _v = _r.get("variant")
                 if _v == "level":
@@ -648,7 +689,7 @@ for _jp in jars:
                 elif _v == "properties":
                     _reqs.append(str(_r.get("target", "")))
             if _res:
-                _evo.append({"to": _res, "req": _reqs})
+                _evo.append({"to": _res, "req": _reqs, "how": _how, "learn": _learn})
         customspecies[_key] = {
             "name": _nm, "t1": _d.get("primaryType"), "t2": _d.get("secondaryType"),
             "evo": _evo, "src": os.path.basename(_jp)}
@@ -670,7 +711,11 @@ for _jp in jars:
             _c = (_s.get("condition") or {})
             customspecies[_key].setdefault("spawns", []).append({
                 "b": _s.get("bucket"), "l": _s.get("level"),
-                "bi": _c.get("biomes") or [], "w": _s.get("weight")})
+                "bi": _c.get("biomes") or [], "w": _s.get("weight"),
+                # context decides WHERE you have to stand to see it at all: a "grounded"
+                # spawn never appears mid-air, so a player circling a peak on a mount
+                # rolls no spawns for it. key_item gates the roll entirely.
+                "ctx": _s.get("context"), "ki": _c.get("key_item")})
     _z.close()
 print("custom   : %d species carry a name + typing" % len(customspecies))
 

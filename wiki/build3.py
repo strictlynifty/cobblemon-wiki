@@ -3354,12 +3354,29 @@ print('dex: %d species marked as having no route at all' % _nnone)
 # all. Without this they exist in game and are entirely absent from the Pokedex, which is
 # the one place anyone would look for them.
 def _addon_biome(b):
-    """Plain name for an addon spawn biome.
+    """Name an addon spawn biome the way a player can act on it.
 
-    pretty_biome() is built for the structures page and expects the prebuilt tag
-    map; fed a raw id it returns nothing useful. These are simple enough to name
-    directly: "#cobblemon:is_jungle" -> "Jungle".
+    This used to mangle the id directly - "#cobblemon:is_mountain" -> "Mountain" - on
+    the assumption that pretty_biome only worked for the structures page. It does not:
+    the tag map covers these tags too. The naive name is actively misleading, because
+    the tag is NOT "any mountainous place". On this server it is nine specific vanilla
+    biomes, and the Terralith/BoP/Wythers entries inside it resolve to nothing because
+    those mods are not installed. A player reading "Mountain" goes to a Windswept
+    Savanna or a Stony Shore and never rolls the spawn.
+
+    These entries carry one or two biome refs and nothing else, so the biome list IS
+    the whole answer - unlike the structures page, where a truncated "incl. ..." sample
+    sits beside other detail. List every biome rather than sampling four of them.
+
+    Falls back to the old name only when the tag resolves to nothing at all, so an
+    entry for an uninstalled biome family still says something rather than going blank.
     """
+    got = _resolve_biome(b)
+    if got:
+        names = sorted(_one(g, solo=False) for g in got)
+        if len(names) == 1:
+            return names[0]
+        return ', '.join(names[:-1]) + ' or ' + names[-1]
     b = str(b).lstrip("#").split(":")[-1]
     if b.startswith("is_"):
         b = b[3:]
@@ -3381,26 +3398,52 @@ for _k, _c in sorted(_CUSTOM.items()):
         _nm2 = _nm2[:1].upper() + _nm2[1:]          # some addons ship lowercase names
     _sp2 = []
     for _r2 in (_c.get('spawns') or []):
+        # Spell out the two gates players actually trip over. "grounded" is the one that
+        # wastes the most time: the spawn is rolled around you at ground level, so
+        # flying over a peak looking for a Dragon/Flying baby legendary rolls nothing.
+        _c2 = []
+        if str(_r2.get('ctx') or '') == 'grounded':
+            _c2.append('on land &mdash; <b>roll happens at ground level</b>, '
+                       'not while you are flying over it')
+        elif _r2.get('ctx'):
+            _c2.append(str(_r2['ctx']))
         _sp2.append({'b': _r2.get('b'), 'l': _r2.get('l'),
                      'bi': [_addon_biome(x) for x in (_r2.get('bi') or [])] or ['any'],
-                     'c': []})
+                     'k': str(_r2.get('ki') or '').split(':')[-1] or None,
+                     'c': _c2})
     _entry = {
         'n': _nm2, 'd': 0, 't': _t, 'lb': [], 'dr': [], 'sp': _sp2, 'r': [],
         'st': [], 'q': ('%s addon %s' % (_nm2, _c.get('src', ''))).lower(),
     }
     _evo = _c.get('evo') or []
     if _evo:
+        # "Evolve it" was a placeholder that hid the actual trigger. Raygul needs a
+        # Dragon Fang USED on it at level 50 - reaching 50 alone does nothing, so the
+        # old wording sent people off to grind and then wonder why it never popped.
+        def _ehow(e):
+            return (e.get('how') or 'Evolve it')[:1].upper() + (e.get('how') or 'Evolve it')[1:]
         _entry['ev'] = {'to': [{'to': nice(e['to']), 'form': '',
-                                'how': 'Evolve it',
+                                'how': _ehow(e),
                                 'req': e.get('req') or []} for e in _evo]}
         _tgt = ', '.join(nice(e['to']) for e in _evo)
-        _how = '; '.join('; '.join(e.get('req') or ['no stated requirement']) for e in _evo)
-        _entry['tut'] = {'t': 'Raise %s' % _nm2, 'steps': [
+        _steps = [
             '<b>A pre-evolution added by an addon</b> (%s). It is not one of the original '
-            '1025, so nothing else will tell you it exists.' % esc(_c.get('src', 'an addon')),
-            '<b>It evolves into %s.</b> Requirement: <b>%s</b>.' % (esc(_tgt), esc(_how)),
-            'That makes it a <b>second route</b> to that legendary &mdash; catch and raise '
-            'this instead of hunting the ritual or the key item.']}
+            '1025, so nothing else will tell you it exists.' % esc(_c.get('src', 'an addon'))]
+        for e in _evo:
+            _rq = ', '.join(e.get('req') or [])
+            _steps.append('<b>Evolves into %s:</b> %s%s.'
+                          % (esc(nice(e['to'])), esc(_ehow(e)),
+                             (' &mdash; requires <b>%s</b>' % esc(_rq)) if _rq else ''))
+            if e.get('learn'):
+                # already display names, resolved from the lang files by wikiindex -
+                # nice() would turn "Dragon Ascent" back into a mangled id-style name
+                _steps.append('It learns <b>%s</b> on evolving &mdash; the only way to get '
+                              'that move on it.' % esc(', '.join(str(m) for m in e['learn'])))
+        _steps.append('That makes it a <b>second route</b> to that legendary &mdash; catch '
+                      'and raise this instead of hunting the ritual or the key item. '
+                      '<b>Shininess carries through the evolution</b>, so hunting the baby '
+                      'is the practical way to get a shiny one.')
+        _entry['tut'] = {'t': 'Raise %s' % _nm2, 'steps': _steps}
         _entry['q'] += ' ' + ' '.join(nice(e['to']).lower() for e in _evo) + ' baby pre-evolution'
     dex.append(_entry)
     # biomes here are already display names; the reachability filter below reads raw
@@ -5022,9 +5065,13 @@ _mm.append('<div class="tw"><table><thead><tr><th>Form</th><th>Hold this</th>'
            '<td><code>mega_showdown:red_orb</code></td>'
            '<td><b>Bell Tower</b> chest &mdash; about <b>0.8%</b> per chest</td></tr>'
            '</tbody></table></div>')
-_mm.append('<div class="card sm"><b>If it does not trigger,</b> wear the <b>Omni Ring</b>. Mega '
-           'Evolution needs the ring as well as the stone, and it is the first thing to rule '
-           'out here.</div>')
+# Verified in the code, so no longer a guess: the orbs go through
+# CobblemonHeldItemManager.registerRemap(BLUE_ORB, "blueorb"), which hands them to the
+# Showdown simulator. Mega Showdown never sees them, so there is nothing to gate on a ring.
+_mm.append('<div class="card good"><b>No ring needed.</b> The orbs are handed straight to the '
+           'battle simulator, which applies Primal Reversion the way the games do. Unlike Mega '
+           'Evolution there is no bracelet or Omni Ring requirement &mdash; just hold the orb '
+           'and fight.</div>')
 print('primal: reversion section added')
 
 

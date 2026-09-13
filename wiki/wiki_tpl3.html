@@ -672,7 +672,10 @@ function dexRow(p){
   forms+='<div class="tip">Caught in the biomes flagged <b>region bias: '+p.rb.join(', ')+'</b>, this one decides which regional form it <b>evolves into</b> &mdash; it is not itself a different form. (A beach Pikachu gives an Alolan Raichu.)</div>';
  }
  var nomod=p.nm?'<div class="tip">Cobblemon ships no model for this one, but <b>CCCwLegendSpawns</b> in the client pack supplies it &mdash; it renders correctly here. Only a client that skipped the pack shows a Substitute Doll.</div>':'';
- var gate=p.sp.some(function(s){return s.k})?'<div class="tip">Will not spawn on its own &mdash; needs a key item carried in your <b>main inventory</b> (bag or shulker box, <b>not</b> off-hand/armour).</div>':'';
+ // "Will not spawn on its own" was read as "never spawns in the wild", which is the
+ // opposite of the truth - it DOES spawn wild, in the biomes and bucket listed right
+ // above, but only while you are carrying the key item. Lead with that.
+ var gate=p.sp.some(function(s){return s.k})?'<div class="tip"><b>It does spawn in the wild</b> &mdash; in the biomes listed above &mdash; but only while you carry its key item in your <b>main inventory</b> (bag or shulker box, <b>not</b> off-hand/armour). Without the item carried, the spawn is never rolled.</div>':'';
  var route=p.pd?'<div class="alt" style="margin:6px 0 0"><b>Second route &mdash; no key item needed</b><ol><li>'+p.pd+'</li></ol></div>':'';
  var ev=p.ev, es='';
  if(ev){
