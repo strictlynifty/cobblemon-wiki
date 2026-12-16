@@ -9,6 +9,9 @@ for that modpack.
 
 Public domain (CC0). Take it, change it, no credit needed, no need to ask.
 
+Nifty Cobblemon is free. Liked it? [Tip this release](https://strictlynifty.gumroad.com/l/nifty-cobblemon) · More free downloads: [strictlynifty.gumroad.com](https://strictlynifty.gumroad.com)
+
+
 Built for [Cobblemon](https://cobblemon.com) and a pile of community addons — go give them a
 look. Server-side tooling, sidemods and datapacks live in the companion repo,
 [nifty-cobblemon](https://github.com/strictlynifty/nifty-cobblemon).
@@ -111,4 +114,3 @@ No hostnames, IPs, player names, UUIDs or credentials. The server path comes fro
 `$COBBLEMON_DIR`, the address shown in the page header from `$WIKI_SERVER_ADDR`, and the ssh
 alias from `$WIKI_HOST` — all set in `wiki/local.env`, which is gitignored.
 
-Nifty Cobblemon is free. Liked it? [Tip this release](https://strictlynifty.gumroad.com/l/nifty-cobblemon) · More free downloads: [strictlynifty.gumroad.com](https://strictlynifty.gumroad.com)
